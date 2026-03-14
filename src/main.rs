@@ -1,4 +1,5 @@
 // ubl prototype entry point (the build tool).
+// prototype entry point for ubl
 mod words;
 
 fn greet(name: &str) -> String {
