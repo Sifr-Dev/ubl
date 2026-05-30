@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package ubl.udp;
+
+// ============================================================================
+// UDP (UBL Driver Protocol) — Protocol Buffers over stdin/stdout
+//
+// Each driver is a native executable subprocess. UBL communicates with drivers
+// via length-delimited protobuf messages over stdin/stdout.
+//
+// Framing: varint32(message_length) + message_bytes
+// Matching Java's writeDelimitedTo/parseDelimitedFrom format.
+// ============================================================================
+
+// -- Handshake (sent first by UBL, driver responds) --
+
+message HandshakeRequest {
+  uint32 protocol_version = 1;   // must be 1
+  string driver_name = 2;        // e.g., "ubl-driver-rust"
+  string driver_version = 3;
+}
+
+message HandshakeResponse {
+  uint32 protocol_version = 1;
+  bool success = 2;
+  string error_message = 3;
+}
+
+// -- Configuration (sent after handshake, before any actions) --
+
+message ConfigureRequest {
+  map<string, string> options = 1;
+}
+
+message ConfigureResponse {
+  bool success = 1;
+  string error_message = 2;
+}
+
+// -- Driver info query --
+
+message DriverInfo {
+  string name = 1;
+  string version = 2;
+  repeated string supported_languages = 3;
+  repeated Capability capabilities = 4;
+}
+
+enum Capability {
+  CAP_UNSPECIFIED = 0;
+  CAP_PERSISTENT = 1;   // driver can handle multiple actions without restart
+  CAP_MULTIPLEX = 2;    // driver can handle concurrent actions
+  CAP_SANDBOX = 3;      // driver can sandbox actions
+}
+
+// -- Action (sent by UBL, driver executes and returns ActionResult) --
+
+message Action {
+  string action_id = 1;                    // UBL-assigned unique ID
+  string mnemonic = 2;                     // e.g., "RustCompile", "CppCompile"
+  repeated string arguments = 3;
+  map<string, string> environment = 4;
+  repeated Input inputs = 5;
+  repeated string output_names = 6;
+  repeated string output_directories = 7;
+  PlatformRequirements platform = 8;
+  bytes salt = 9;                          // optional cache-busting salt
+}
+
+message Input {
+  string path = 1;           // logical path within action's view of filesystem
+  Digest digest = 2;         // content hash of the file
+  bool is_directory = 3;     // true if input is a directory tree
+}
+
+message PlatformRequirements {
+  string os = 1;             // "linux", "macos", "windows"
+  string arch = 2;           // "x86_64", "aarch64"
+  repeated string features = 3;
+}
+
+// -- ActionResult (sent by driver after completing an action) --
+
+message ActionResult {
+  string action_id = 1;
+  int32 exit_code = 2;
+  string stdout = 3;
+  string stderr = 4;
+  repeated Output outputs = 5;
+  bool cacheable = 6;        // if false, UBL must never cache this result
+  Duration execution_duration = 7;
+}
+
+message Output {
+  string name = 1;             // logical name matching Action.output_names
+  Digest digest = 2;           // content hash of the output file
+  bool is_executable = 3;
+  repeated Digest tree_files = 4;
+}
+
+message Duration {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+// -- Common types --
+
+message Digest {
+  string hash = 1;         // SHA-256 hex string (64 characters)
+  int64 size_bytes = 2;
+}
+
+message Empty {}
