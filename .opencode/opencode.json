@@ -1,0 +1,58 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md"],
+
+  "skills": {
+    "paths": [".opencode/skills"]
+  },
+
+  "agent": {
+    "build": {
+      "mode": "primary",
+      "permission": {
+        "bash": {
+          "cargo clippy *": "allow",
+          "cargo fmt *": "allow",
+          "cargo test *": "allow",
+          "cargo build *": "allow",
+          "cargo check *": "allow"
+        }
+      }
+    },
+    "quality-reviewer": {
+      "description": "Reviews every code change for zero-compromise violations.",
+      "mode": "subagent",
+      "permission": {
+        "edit": "deny",
+        "bash": "ask"
+      }
+    }
+  },
+
+  "command": {
+    "build-safe": {
+      "description": "Build with zero-compromise enforcement. Runs clippy, fmt, and ensures no warnings before building.",
+      "agent": "build",
+      "template": "Run the following safety checks for the UBL project at /home/mohamed/programming/ubl before any build:\n1. Check for unwrap() in production code: grep -rn 'unwrap()' /home/mohamed/programming/ubl/ubl-core/src/ --include='*.rs' | grep -v '/tests/'\n   If found, flag them and DO NOT proceed.\n2. Check for #[allow(dead_code)] or #[allow(unused)]: grep -rn 'allow(dead_code)\\|allow(unused)' /home/mohamed/programming/ubl/ubl-core/src/ --include='*.rs'\n   If found in non-test code, flag them and DO NOT proceed.\n3. Run: cargo clippy --all-targets --manifest-path /home/mohamed/programming/ubl/Cargo.toml -- -D warnings\n   If clippy produces ANY warnings or errors, DO NOT proceed.\n4. Only if all checks pass, run: cargo $ARGUMENTS"
+    }
+  },
+
+  "permission": {
+    "edit": {
+      "**/src/**/*.rs": "allow"
+    },
+    "bash": {
+      "rm -rf *": "deny",
+      "rm -rf /*": "deny",
+      "git push --force*": "deny",
+      "git commit --no-verify*": "deny",
+      "git commit -n*": "deny",
+      "*": "ask"
+    },
+    "external_directory": {
+      "/home/mohamed/programming/ubl/**": "allow",
+      "/tmp/**": "allow",
+      "*": "ask"
+    }
+  }
+}
