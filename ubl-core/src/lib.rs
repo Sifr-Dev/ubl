@@ -5,11 +5,11 @@
 //! build scheduler, filesystem watcher, and driver manager.
 
 pub mod cas;
+pub mod cli;
+pub mod driver;
 pub mod graph;
 pub mod scheduler;
 pub mod watcher;
-pub mod driver;
-pub mod cli;
 
 pub mod proto {
     include!(concat!(env!("OUT_DIR"), "/ubl.udp.rs"));
